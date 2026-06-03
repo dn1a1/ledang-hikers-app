@@ -2,6 +2,14 @@
   "expo": {
     "name": "ledang-hikers-app",
     "slug": "ledang-hikers-app",
+    "extra": {
+      "supabaseUrl": "https://fsvgjkotenpaswwzfenu.supabase.co",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzdmdqa290ZW5wYXN3d3pmZW51Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2NDQ3OTAsImV4cCI6MjA2ODIyMDc5MH0.w7hQRw6Q17iUc7RCl_hCyKZ_P-Y_SHZ9vsF_yQp3U-A",
+      "router": {},
+      "eas": {
+        "projectId": "beb4f82c-5692-429b-af00-2934a12b2d9a"
+      }
+    },
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,14 +17,20 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ledang.hikers",
+      "googleServicesFile": "./firebase/GoogleService-Info.plist",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.ledang.hikers"
     },
     "web": {
       "bundler": "metro",
