@@ -66,7 +66,7 @@ export default function DeclarationEntryScreen() {
       const sessionId = await AsyncStorage.getItem('session_id');
 
       if (!hikerId || !sessionId) {
-        Alert.alert('Ralat', 'Maklumat pendaki tidak dijumpai.');
+        Alert.alert('Error', 'Hiker information not found.');
         return;
       }
 
@@ -79,7 +79,7 @@ export default function DeclarationEntryScreen() {
         .maybeSingle();
 
       if (error) {
-        Alert.alert('Ralat', 'Gagal mendapatkan deklarasi.');
+        Alert.alert('Error', 'Failed to retrieve declaration.');
         return;
       }
 
@@ -96,7 +96,7 @@ export default function DeclarationEntryScreen() {
           .single();
 
         if (createError || !newDec) {
-          Alert.alert('Ralat', 'Gagal mencipta deklarasi.');
+          Alert.alert('Error', 'Failed to create declaration.');
           return;
         }
 
@@ -109,7 +109,7 @@ export default function DeclarationEntryScreen() {
         .eq('declaration_id', declaration.id);
 
       if (deleteOldItemsError) {
-        Alert.alert('Ralat', 'Gagal reset item deklarasi lama.');
+        Alert.alert('Error', 'Failed to reset old declaration items.');
         return;
       }
 
@@ -127,7 +127,7 @@ export default function DeclarationEntryScreen() {
           .insert(itemsToInsert);
 
         if (itemError) {
-          Alert.alert('Ralat', 'Gagal menyimpan item deklarasi.');
+          Alert.alert('Error', 'Failed to save declaration items.');
           return;
         }
       }
@@ -135,8 +135,8 @@ export default function DeclarationEntryScreen() {
       await AsyncStorage.setItem('tracking_active', 'true');
 
       Alert.alert(
-        'Pendakian Bermula',
-        'Deklarasi berjaya. Live tracking telah diaktifkan.'
+        'Hike Started',
+        'Declaration successful. Live tracking has been activated.'
       );
 
       setTimeout(() => {
@@ -144,7 +144,7 @@ export default function DeclarationEntryScreen() {
       }, 100);
     } catch (err) {
       console.error('DECLARATION ERROR:', err);
-      Alert.alert('Ralat', 'Masalah rangkaian.');
+      Alert.alert('Error', 'Network error.');
     } finally {
       setLoading(false);
     }
@@ -234,8 +234,8 @@ export default function DeclarationEntryScreen() {
               { color: isDark ? colors.mutedForeground : colors.mutedForeground },
             ]}
           >
-            Tip: isi hanya apa yang benar-benar dibawa untuk mudahkan semakan
-            keluar nanti.
+            Tip: only include what you actually bring to make the exit check
+            easier.
           </Text>
         </View>
       </ScrollView>

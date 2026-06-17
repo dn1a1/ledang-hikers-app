@@ -86,8 +86,8 @@ export default function MapScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync()
       if (status !== 'granted') {
         Alert.alert(
-          'Kebenaran Lokasi Diperlukan',
-          'Aplikasi memerlukan akses lokasi untuk keselamatan.'
+          'Location Permission Required',
+          'The app requires location access for safety.'
         )
         return
       }
@@ -166,7 +166,7 @@ export default function MapScreen() {
           .order('order_no', { ascending: true })
 
         if (error) {
-          setCheckpointError('Gagal memuat checkpoint')
+          setCheckpointError('Failed to load checkpoints')
           setCheckpoints([])
           console.error('Checkpoint fetch error:', error)
           return
@@ -269,11 +269,11 @@ export default function MapScreen() {
 
     Alert.alert(
       '🚨 Emergency SOS',
-      'Hantar isyarat kecemasan?',
+      'Send emergency signal?',
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'HANTAR',
+          text: 'SEND',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -291,11 +291,11 @@ export default function MapScreen() {
                 })
 
               if (error) {
-                Alert.alert('Gagal', 'Emergency tidak berjaya dihantar')
+                Alert.alert('Failed', 'Emergency signal could not be sent')
               } else {
                 activeEmergencyAlertIdRef.current = null
                 setEmergencyStatus('NEW')
-                Alert.alert('Berjaya', 'Emergency SOS telah dihantar')
+                Alert.alert('Success', 'Emergency SOS has been sent')
               }
             } finally {
               setSendingSOS(false)
@@ -429,8 +429,8 @@ export default function MapScreen() {
           <View style={styles.loadingIconRing}>
             <Icon name="location-searching" size={42} color={C.lime} />
           </View>
-          <Text style={styles.loadingTitle}>Mencari Lokasi</Text>
-          <Text style={styles.loadingSubtitle}>Memulakan sesi pendakian…</Text>
+          <Text style={styles.loadingTitle}>Searching for Location</Text>
+          <Text style={styles.loadingSubtitle}>Starting hiking session…</Text>
           <View style={styles.loadingDots}>
             <View style={[styles.dot, { opacity: 1 }]} />
             <View style={[styles.dot, { opacity: 0.6 }]} />
@@ -454,7 +454,7 @@ export default function MapScreen() {
           </View>
           <View>
             <Text style={styles.topBarTitle}>Gunung Ledang</Text>
-            <Text style={styles.topBarSub}>Sesi Aktif</Text>
+            <Text style={styles.topBarSub}>Active Session</Text>
           </View>
         </View>
 
@@ -479,8 +479,8 @@ export default function MapScreen() {
           {/* Hiker marker */}
           <Marker
             coordinate={{ latitude: location.latitude, longitude: location.longitude }}
-            title="Lokasi Anda"
-            description="Sedang mendaki"
+            title="Your Location"
+            description="Currently hiking"
           >
             <View style={styles.userMarker}>
               <View style={styles.userMarkerInner}>
@@ -571,9 +571,9 @@ export default function MapScreen() {
         {/* Section header */}
         <View style={styles.sheetHeader}>
           <Icon name="flag" size={18} color={C.lime} />
-          <Text style={styles.sheetHeaderText}>Checkpoint Seterusnya</Text>
+          <Text style={styles.sheetHeaderText}>Next Checkpoint</Text>
           <Text style={styles.sheetCount}>
-            {loadingCheckpoints ? 'Memuat...' : `${checkpoints.length} stesen`}
+            {loadingCheckpoints ? 'Loading...' : `${checkpoints.length} stations`}
           </Text>
         </View>
 
@@ -591,7 +591,7 @@ export default function MapScreen() {
 
           {!checkpointError && !loadingCheckpoints && checkpointStatuses.length === 0 && (
             <View style={styles.cpCard}>
-              <Text style={styles.cpName}>Tiada checkpoint aktif</Text>
+              <Text style={styles.cpName}>No active checkpoints</Text>
             </View>
           )}
 
@@ -616,7 +616,7 @@ export default function MapScreen() {
                 </View>
                 {isNext && !isReached && (
                   <View style={styles.nearTag}>
-                    <Text style={styles.nearTagText}>Seterusnya</Text>
+                    <Text style={styles.nearTagText}>Next</Text>
                   </View>
                 )}
                 {isReached && (
@@ -637,12 +637,12 @@ export default function MapScreen() {
           ]}
           onPress={() => {
             Alert.alert(
-              'Tamatkan Pendakian',
-              'Adakah anda pasti ingin menamatkan pendakian?',
+              'End Hike',
+              'Are you sure you want to end the hike?',
               [
-                { text: 'Batal', style: 'cancel' },
+                { text: 'Cancel', style: 'cancel' },
                 {
-                  text: 'Teruskan',
+                  text: 'Continue',
                   style: 'destructive',
                   onPress: () => {
                     router.push('/checkout-scan')
@@ -653,7 +653,7 @@ export default function MapScreen() {
           }}
         >
           <Icon name="flag" size={20} color="#0f1f0d" />
-          <Text style={styles.finishText}>TAMAT PENDAKIAN</Text>
+          <Text style={styles.finishText}>END HIKE</Text>
         </Pressable>
       </View>
     </SafeAreaView>

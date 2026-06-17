@@ -34,9 +34,9 @@ export default function CheckoutScanScreen() {
         throw new Error();
       }
 
-      Alert.alert('QR Disahkan', 'Sila lengkapkan Exit Declaration.', [
+      Alert.alert('QR Verified', 'Please complete the Exit Declaration.', [
         {
-          text: 'Teruskan',
+          text: 'Continue',
           onPress: () => router.replace('/exit-declaration'),
         },
       ]);
@@ -44,8 +44,8 @@ export default function CheckoutScanScreen() {
       scannedRef.current = false;
       setScanned(false);
       Alert.alert(
-        'QR Tidak Sah',
-        'Sila scan QR checkout yang sah daripada admin.'
+        'Invalid QR',
+        'Please scan a valid checkout QR from the admin.'
       );
     }
   };
@@ -65,13 +65,12 @@ export default function CheckoutScanScreen() {
           ]}
         >
           <Text style={[styles.permissionTitle, { color: colors.foreground }]}>
-            Kebenaran kamera diperlukan
+            Camera Permission Required
           </Text>
           <Text
             style={[styles.permissionSubtitle, { color: colors.mutedForeground }]}
           >
-            Benarkan akses kamera untuk imbas QR checkout sebelum tamat
-            pendakian.
+            Allow camera access to scan the checkout QR before ending the hike.
           </Text>
           <Pressable
             style={[styles.permissionButton, { backgroundColor: colors.primary }]}
@@ -83,7 +82,7 @@ export default function CheckoutScanScreen() {
                 { color: colors.primaryForeground },
               ]}
             >
-              Benarkan Kamera
+              Allow Camera
             </Text>
           </Pressable>
         </View>
@@ -103,7 +102,7 @@ export default function CheckoutScanScreen() {
           Scan QR Checkout
         </Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          Halakan kamera ke kod QR sesi checkout yang diberikan oleh admin.
+          Point the camera at the checkout QR code provided by the admin.
         </Text>
       </View>
 
@@ -136,7 +135,7 @@ export default function CheckoutScanScreen() {
               },
             ]}
           >
-            Pastikan keseluruhan kod QR berada dalam bingkai.
+            Make sure the entire QR code is within the frame.
           </Text>
         </View>
       </View>

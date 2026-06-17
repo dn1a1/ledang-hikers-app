@@ -62,6 +62,50 @@ export async function POST(req: Request) {
       )
     }
 
+    /* ================= CHECK CAPACITY & INCREMENT (ATOMIC) ================= */
+    // Increment dahulu supaya kapasiti dijaga walaupun ramai daftar serentak.
+    const { data: incData, error: incError } = await supabase.rpc(
+      'increment_session_count',
+      { p_session_id: session_id }
+    )
+
+    const incResult = Array.isArray(incData) ? incData[0] : incData
+
+    if (incError || !incResult) {
+      console.error('❌ INCREMENT RPC ERROR:', incError)
+      return new Response(
+        JSON.stringify({ error: incError?.message || 'Gagal semak sesi pendakian' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!incResult.success) {
+      const reason = incResult.reason
+      let status = 400
+      let message = 'Sesi pendakian tidak sah.'
+
+      if (reason === 'full') {
+        status = 409
+        message = 'Sesi pendakian sudah penuh.'
+      } else if (reason === 'inactive') {
+        status = 409
+        message = 'Sesi pendakian tidak aktif.'
+      } else if (reason === 'not_found') {
+        status = 404
+        message = 'Sesi pendakian tidak dijumpai.'
+      }
+
+      return new Response(
+        JSON.stringify({ error: message }),
+        { status, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Helper untuk pulangkan semula slot kalau pendaftaran gagal selepas increment.
+    const decrementCount = async () => {
+      await supabase.rpc('decrement_session_count', { p_session_id: session_id })
+    }
+
     /* ================= INSERT HIKER ================= */
     const { data: hiker, error: hikerError } = await supabase
       .from('hikers')
@@ -89,6 +133,7 @@ export async function POST(req: Request) {
 
     if (hikerError || !hiker) {
       console.error('❌ HIKER INSERT ERROR:', hikerError)
+      await decrementCount() // pulangkan slot
       return new Response(
         JSON.stringify({ error: hikerError?.message || 'Gagal daftar hiker' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -110,6 +155,7 @@ export async function POST(req: Request) {
 
       // Rollback hiker row to avoid orphaned records
       await supabase.from('hikers').delete().eq('id', hiker.id)
+      await decrementCount() // pulangkan slot
 
       return new Response(
         JSON.stringify({ error: declarationError.message }),

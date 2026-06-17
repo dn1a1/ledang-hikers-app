@@ -26,7 +26,7 @@ export default function LoginGuiderPage() {
 
   const handleLogin = async () => {
     if (!username || !password) {
-      Alert.alert('Ralat', 'Sila isi username dan password');
+      Alert.alert('Error', 'Please fill in username and password');
       return;
     }
 
@@ -42,18 +42,18 @@ export default function LoginGuiderPage() {
         .single();
 
       if (error || !data) {
-        Alert.alert('Login gagal', 'Username atau password salah');
+        Alert.alert('Login Failed', 'Incorrect username or password');
         return;
       }
 
-      Alert.alert('Berjaya', 'Login guider berjaya');
+      Alert.alert('Success', 'Guider login successful');
       router.replace({
         pathname: '/guider-dashboard',
         params: { user_id: data.id },
       });
     } catch (err) {
       console.error('LOGIN ERROR:', err);
-      Alert.alert('Ralat', 'Ralat semasa login');
+      Alert.alert('Error', 'Error during login');
     } finally {
       setLoading(false);
     }
@@ -96,7 +96,7 @@ export default function LoginGuiderPage() {
                 Username
               </Text>
               <TextInput
-                placeholder="Masukkan username"
+                placeholder="Enter username"
                 placeholderTextColor={colors.mutedForeground}
                 value={username}
                 onChangeText={setUsername}
@@ -115,7 +115,7 @@ export default function LoginGuiderPage() {
                 Password
               </Text>
               <TextInput
-                placeholder="Masukkan password"
+                placeholder="Enter password"
                 placeholderTextColor={colors.mutedForeground}
                 value={password}
                 onChangeText={setPassword}
@@ -141,13 +141,13 @@ export default function LoginGuiderPage() {
                 disabled={loading}
               >
                 <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>
-                  {loading ? 'Log masuk...' : 'Login'}
+                  {loading ? 'Logging in...' : 'Login'}
                 </Text>
               </Pressable>
 
               <Pressable onPress={() => router.back()}>
                 <Text style={[styles.backText, { color: colors.chart2 }]}>
-                  Kembali ke halaman utama
+                  Back to main page
                 </Text>
               </Pressable>
             </View>

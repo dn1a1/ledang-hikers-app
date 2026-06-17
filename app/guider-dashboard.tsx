@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import * as Battery from "expo-battery"
 import * as Location from "expo-location"
 import {
@@ -12,6 +12,9 @@ import {
   ScrollView,
   Modal,
   Alert,
+  TextInput,
+  AppState,
+  Vibration,
 } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { supabase } from "@/utils/supabase"
@@ -47,6 +50,13 @@ type GuiderLocation = {
   updated_at: string
 } | null
 
+type EmergencyAlertBasic = {
+  id: number
+  emergency_type: string
+  hiker_id: number | null
+  hikerName: string
+}
+
 /* ================= COMPONENT ================= */
 export default function GuiderDashboard() {
   const router = useRouter()
@@ -66,6 +76,16 @@ export default function GuiderDashboard() {
   const [elapsedTime, setElapsedTime] = useState(0)
   const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null)
 
+  const activeHikersRef = useRef<ActiveHiker[]>([])
+  const shownEmergencyIds = useRef<Set<number>>(new Set())
+  const [emergencyModal, setEmergencyModal] = useState<{
+    visible: boolean
+    alert: EmergencyAlertBasic | null
+    message: string
+    sending: boolean
+    sent: boolean
+  }>({ visible: false, alert: null, message: '', sending: false, sent: false })
+
   const guiderId = guider?.id
 
   /* ================= TIMER ================= */
@@ -79,6 +99,10 @@ export default function GuiderDashboard() {
 
     return () => clearInterval(timer)
   }, [sessionId, sessionStartTime])
+
+  useEffect(() => {
+    activeHikersRef.current = activeHikers
+  }, [activeHikers])
 
   const formatElapsed = (seconds: number) => {
     const h = Math.floor(seconds / 3600)
@@ -282,15 +306,118 @@ export default function GuiderDashboard() {
     return () => { supabase.removeChannel(channel); clearInterval(interval) }
   }, [loadActiveHikers, sessionId])
 
+  /* ================= EMERGENCY ALERT LISTENER ================= */
+  useEffect(() => {
+    if (!sessionId) return
+
+    let channel: ReturnType<typeof supabase.channel> | null = null
+
+    const showEmergency = (raw: { id: number; emergency_type: string; hiker_id: number | null }) => {
+      if (shownEmergencyIds.current.has(raw.id)) return
+      const matched = activeHikersRef.current.find(h => h.hiker_id === raw.hiker_id)
+      if (!matched) return
+      shownEmergencyIds.current.add(raw.id)
+      Vibration.vibrate([0, 500, 200, 500, 200, 500])
+      setTimeout(() => {
+        setEmergencyModal({
+          visible: true,
+          alert: { id: raw.id, emergency_type: raw.emergency_type, hiker_id: raw.hiker_id, hikerName: matched.hiker.name },
+          message: '',
+          sending: false,
+          sent: false,
+        })
+      }, 300)
+    }
+
+    const setupChannel = () => {
+      if (channel) supabase.removeChannel(channel)
+      channel = supabase
+        .channel(`guider-emergency-listener-${Date.now()}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'emergency_alerts' }, (payload) => {
+          const raw = payload.new as { id: number; emergency_type: string; hiker_id: number | null; status: string }
+          if (raw.status === 'NEW') showEmergency(raw)
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'emergency_alerts' }, (payload) => {
+          const updated = payload.new as { id: number; status: string }
+          if (updated.status === 'RESOLVED') {
+            setEmergencyModal(prev => {
+              if (prev.alert?.id === updated.id) return { visible: false, alert: null, message: '', sending: false, sent: false }
+              return prev
+            })
+          }
+        })
+        .subscribe()
+    }
+
+    setupChannel()
+
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setupChannel()
+    })
+
+    // Polling backup — catches missed events on iOS
+    const pollInterval = setInterval(async () => {
+      if (activeHikersRef.current.length === 0) return
+      const hikerIds = activeHikersRef.current.map(h => h.hiker_id)
+      const since = new Date(Date.now() - 120000).toISOString()
+      const { data } = await supabase
+        .from('emergency_alerts')
+        .select('id, emergency_type, hiker_id, status')
+        .in('hiker_id', hikerIds)
+        .gte('created_at', since)
+
+      for (const alert of data ?? []) {
+        if (alert.status === 'NEW') {
+          showEmergency(alert as { id: number; emergency_type: string; hiker_id: number | null })
+        } else if (alert.status === 'RESOLVED') {
+          setEmergencyModal(prev => {
+            if (prev.alert?.id === alert.id) return { visible: false, alert: null, message: '', sending: false, sent: false }
+            return prev
+          })
+        }
+      }
+    }, 10000)
+
+    return () => {
+      appStateSub.remove()
+      clearInterval(pollInterval)
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [sessionId])
+
+  /* ================= SEND GUIDER RESPONSE ================= */
+  const sendGuiderResponse = async () => {
+    const { alert, message } = emergencyModal
+    if (!alert || !message.trim() || !guider) return
+
+    setEmergencyModal(prev => ({ ...prev, sending: true }))
+
+    const { error } = await supabase.from('emergency_responses').insert({
+      emergency_id: alert.id,
+      sender: 'guider',
+      sender_name: guider.name,
+      message: message.trim(),
+    })
+
+    if (error) {
+      console.error('SEND RESPONSE ERROR:', JSON.stringify(error))
+      Alert.alert('Error', `Failed to send report: ${error.message}`)
+      setEmergencyModal(prev => ({ ...prev, sending: false }))
+      return
+    }
+
+    setEmergencyModal(prev => ({ ...prev, sending: false, sent: true, message: '' }))
+  }
+
   /* ================= END HIKE ================= */
   const handleEndHike = () => {
     Alert.alert(
-      "Tamat Pendakian",
-      "Adakah anda pasti mahu menamatkan sesi pendakian ini? Semua tracking akan dihentikan.",
+      "End Hike",
+      "Are you sure you want to end this hiking session? All tracking will be stopped.",
       [
-        { text: "Batal", style: "cancel" },
+        { text: "Cancel", style: "cancel" },
         {
-          text: "Tamat Sekarang",
+          text: "End Now",
           style: "destructive",
           onPress: async () => {
             setIsEndingHike(true)
@@ -319,12 +446,12 @@ export default function GuiderDashboard() {
                   .eq("id", sessionId)
               }
 
-              Alert.alert("✅ Sesi Tamat", "Pendakian telah berjaya ditamatkan.", [
+              Alert.alert("✅ Session Ended", "The hiking session has been successfully ended.", [
                 { text: "OK", onPress: () => router.replace("/login-guider") }
               ])
             } catch (err) {
               console.log("END HIKE ERROR:", err)
-              Alert.alert("Ralat", "Gagal menamatkan sesi. Cuba lagi.")
+              Alert.alert("Error", "Failed to end session. Try again.")
             } finally {
               setIsEndingHike(false)
             }
@@ -340,7 +467,7 @@ export default function GuiderDashboard() {
       <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom']}>
         <View style={styles.loadingCard}>
           <ActivityIndicator size="large" color="#10B981" />
-          <Text style={styles.loadingText}>Memuatkan profil guider...</Text>
+          <Text style={styles.loadingText}>Loading guider profile...</Text>
         </View>
       </SafeAreaView>
     )
@@ -402,14 +529,14 @@ export default function GuiderDashboard() {
           <View style={[styles.statCard, styles.statCardMiddle]}>
             <Clock size={20} color="#6366f1" />
             <Text style={[styles.statValue, { color: '#6366f1' }]}>{formatElapsed(elapsedTime)}</Text>
-            <Text style={styles.statLabel}>Masa Aktif</Text>
+            <Text style={styles.statLabel}>Active Time</Text>
           </View>
           <View style={styles.statCard}>
             <Navigation size={20} color="#f59e0b" />
             <Text style={[styles.statValue, { color: '#f59e0b', fontSize: 12 }]}>
               {currentLocation ? `${currentLocation.latitude.toFixed(4)}` : '---'}
             </Text>
-            <Text style={styles.statLabel}>Lokasi</Text>
+            <Text style={styles.statLabel}>Location</Text>
           </View>
         </View>
 
@@ -418,7 +545,7 @@ export default function GuiderDashboard() {
           <View style={styles.locationHeader}>
             <View style={styles.locationHeaderLeft}>
               <MapPin size={16} color="#10B981" />
-              <Text style={styles.locationTitle}>Lokasi Semasa</Text>
+              <Text style={styles.locationTitle}>Current Location</Text>
             </View>
             {currentLocation && (
               <View style={styles.locationUpdated}>
@@ -442,13 +569,13 @@ export default function GuiderDashboard() {
                 </View>
               </View>
               <Text style={styles.locationTime}>
-                Dikemaskini: {new Date(currentLocation.updated_at).toLocaleTimeString('ms-MY')}
+                Updated: {new Date(currentLocation.updated_at).toLocaleTimeString('en-MY')}
               </Text>
             </View>
           ) : (
             <View style={styles.locationEmpty}>
               <ActivityIndicator size="small" color="#10B981" />
-              <Text style={styles.locationEmptyText}>Mendapatkan lokasi...</Text>
+              <Text style={styles.locationEmptyText}>Getting location...</Text>
             </View>
           )}
         </View>
@@ -458,7 +585,7 @@ export default function GuiderDashboard() {
           <View style={styles.hikersHeader}>
             <View style={styles.hikersHeaderLeft}>
               <Users size={16} color="#6366f1" />
-              <Text style={styles.hikersTitle}>Hiker Aktif</Text>
+              <Text style={styles.hikersTitle}>Active Hikers</Text>
             </View>
             <View style={styles.hikersBadge}>
               <Text style={styles.hikersBadgeText}>{activeHikers.length}</Text>
@@ -467,7 +594,7 @@ export default function GuiderDashboard() {
 
           {activeHikers.length === 0 ? (
             <View style={styles.hikersEmpty}>
-              <Text style={styles.hikersEmptyText}>Belum ada hiker yang scan QR</Text>
+              <Text style={styles.hikersEmptyText}>No hikers have scanned the QR yet</Text>
             </View>
           ) : (
             activeHikers.map((h, index) => (
@@ -477,11 +604,11 @@ export default function GuiderDashboard() {
                 </View>
                 <View style={styles.hikerInfo}>
                   <Text style={styles.hikerName}>{h.hiker.name}</Text>
-                  <Text style={styles.hikerEmail}>{h.hiker.email || "Tiada email"}</Text>
+                  <Text style={styles.hikerEmail}>{h.hiker.email || "No email"}</Text>
                 </View>
                 <View style={styles.hikerStatus}>
                   <View style={styles.hikerStatusDot} />
-                  <Text style={styles.hikerStatusText}>Aktif</Text>
+                  <Text style={styles.hikerStatusText}>Active</Text>
                 </View>
               </View>
             ))
@@ -491,8 +618,23 @@ export default function GuiderDashboard() {
         {/* ── QR BUTTON ── */}
         <TouchableOpacity style={styles.qrButton} onPress={() => setShowQR(true)}>
           <QrCode size={20} color="#fff" />
-          <Text style={styles.qrButtonText}>Tunjukkan Kod QR Sesi</Text>
+          <Text style={styles.qrButtonText}>Show Session QR Code</Text>
         </TouchableOpacity>
+
+        {/* ── ACTIVE EMERGENCY REPORT BUTTON ── */}
+        {emergencyModal.alert && !emergencyModal.visible && (
+          <TouchableOpacity
+            style={styles.emergencyReportButton}
+            onPress={() => setEmergencyModal(prev => ({ ...prev, visible: true }))}
+          >
+            <AlertTriangle size={18} color="#ef4444" />
+            <View style={styles.emergencyReportInfo}>
+              <Text style={styles.emergencyReportTitle}>Active Emergency</Text>
+              <Text style={styles.emergencyReportSub}>{emergencyModal.alert.hikerName} · Tap to send report</Text>
+            </View>
+            <View style={styles.emergencyReportDot} />
+          </TouchableOpacity>
+        )}
 
       </ScrollView>
 
@@ -508,18 +650,84 @@ export default function GuiderDashboard() {
           ) : (
             <>
               <AlertTriangle size={20} color="#fff" />
-              <Text style={styles.endHikeText}>Tamat Pendakian</Text>
+              <Text style={styles.endHikeText}>End Hike</Text>
             </>
           )}
         </TouchableOpacity>
       </View>
+
+      {/* ── EMERGENCY MODAL ── */}
+      <Modal visible={emergencyModal.visible} transparent animationType="slide" presentationStyle="overFullScreen">
+        <View style={styles.emergencyOverlay}>
+          <View style={styles.emergencyCard}>
+            <View style={styles.emergencyHeader}>
+              <AlertTriangle size={28} color="#ef4444" />
+              <Text style={styles.emergencyTitle}>EMERGENCY DETECTED!</Text>
+            </View>
+
+            <View style={styles.emergencyInfo}>
+              <View style={styles.emergencyRow}>
+                <Text style={styles.emergencyLabel}>Type</Text>
+                <Text style={styles.emergencyValue}>{emergencyModal.alert?.emergency_type?.toUpperCase() ?? '---'}</Text>
+              </View>
+              <View style={styles.emergencyRow}>
+                <Text style={styles.emergencyLabel}>Hiker</Text>
+                <Text style={styles.emergencyValue}>{emergencyModal.alert?.hikerName ?? '---'}</Text>
+              </View>
+            </View>
+
+            {emergencyModal.sent && (
+              <View style={styles.emergencySentBox}>
+                <Text style={styles.emergencySentText}>✅ Report sent to admin.</Text>
+              </View>
+            )}
+
+            <Text style={styles.emergencyPrompt}>
+              {emergencyModal.sent ? 'Send additional report:' : 'Send latest report to admin:'}
+            </Text>
+
+            <TextInput
+              style={styles.emergencyInput}
+              placeholder="Example: I'm heading to the hiker's location..."
+              placeholderTextColor="rgba(255,255,255,0.3)"
+              multiline
+              numberOfLines={4}
+              value={emergencyModal.message}
+              onChangeText={(text) => setEmergencyModal(prev => ({ ...prev, message: text }))}
+              editable={!emergencyModal.sending}
+            />
+
+            <View style={styles.emergencyActions}>
+              <TouchableOpacity
+                style={[
+                  styles.emergencySendBtn,
+                  (!emergencyModal.message.trim() || emergencyModal.sending) && styles.emergencyBtnDisabled,
+                ]}
+                onPress={sendGuiderResponse}
+                disabled={!emergencyModal.message.trim() || emergencyModal.sending}
+              >
+                {emergencyModal.sending
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={styles.emergencyBtnText}>Send Report</Text>
+                }
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.emergencyDismissBtn}
+                onPress={() => setEmergencyModal(prev => ({ ...prev, visible: false }))}
+              >
+                <Text style={styles.emergencyDismissText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* ── QR MODAL ── */}
       <Modal visible={showQR} transparent animationType="slide">
         <View style={styles.modalContainer}>
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom + 24, 24) }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Kod QR Sesi</Text>
+              <Text style={styles.modalTitle}>Session QR Code</Text>
               <TouchableOpacity onPress={() => setShowQR(false)} style={styles.modalClose}>
                 <X size={20} color="#6B7280" />
               </TouchableOpacity>
@@ -535,22 +743,22 @@ export default function GuiderDashboard() {
               ) : (
                 <View style={styles.noQRBox}>
                   <QrCode size={40} color="#D1D5DB" />
-                  <Text style={styles.noQRText}>QR belum dijana oleh admin</Text>
+                  <Text style={styles.noQRText}>QR not generated by admin yet</Text>
                 </View>
               )}
             </View>
 
             <View style={styles.modalHikers}>
-              <Text style={styles.modalHikersTitle}>Hiker Dalam Sesi</Text>
+              <Text style={styles.modalHikersTitle}>Hikers In Session</Text>
               {activeHikers.length === 0 ? (
-                <Text style={styles.modalHikersEmpty}>Belum ada hiker</Text>
+                <Text style={styles.modalHikersEmpty}>No hikers yet</Text>
               ) : (
                 activeHikers.map(h => (
                   <View key={h.hiker_id} style={styles.modalHikerRow}>
                     <View style={styles.modalHikerDot} />
                     <View style={styles.modalHikerInfo}>
                       <Text style={styles.modalHikerName}>{h.hiker.name}</Text>
-                      <Text style={styles.modalHikerEmail}>{h.hiker.email || "Tiada email"}</Text>
+                      <Text style={styles.modalHikerEmail}>{h.hiker.email || "No email"}</Text>
                     </View>
                   </View>
                 ))
@@ -558,7 +766,7 @@ export default function GuiderDashboard() {
             </View>
 
             <TouchableOpacity style={styles.closeButton} onPress={() => setShowQR(false)}>
-              <Text style={styles.closeText}>Tutup</Text>
+              <Text style={styles.closeText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -642,6 +850,13 @@ const styles = StyleSheet.create({
   hikerStatusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' },
   hikerStatusText: { color: '#10B981', fontSize: 11, fontWeight: '600' },
 
+  // Active Emergency Report Button
+  emergencyReportButton: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(239,68,68,0.1)', marginHorizontal: 20, marginBottom: 16, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(239,68,68,0.35)' },
+  emergencyReportInfo: { flex: 1 },
+  emergencyReportTitle: { color: '#ef4444', fontSize: 13, fontWeight: '700' },
+  emergencyReportSub: { color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 2 },
+  emergencyReportDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#ef4444' },
+
   // QR Button
   qrButton: { flexDirection: 'row', gap: 10, backgroundColor: 'rgba(16,185,129,0.15)', marginHorizontal: 20, marginBottom: 16, padding: 16, borderRadius: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)' },
   qrButtonText: { fontSize: 15, fontWeight: '700', color: '#10B981' },
@@ -651,6 +866,26 @@ const styles = StyleSheet.create({
   endHikeButton: { backgroundColor: '#ef4444', borderRadius: 16, padding: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
   endHikeButtonDisabled: { backgroundColor: 'rgba(239,68,68,0.5)' },
   endHikeText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+
+  // Emergency Modal
+  emergencyOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  emergencyCard: { backgroundColor: '#1a0808', borderRadius: 24, padding: 24, width: '100%', borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)' },
+  emergencyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  emergencyTitle: { fontSize: 18, fontWeight: '800', color: '#ef4444', letterSpacing: 0.5 },
+  emergencyInfo: { backgroundColor: 'rgba(239,68,68,0.08)', borderRadius: 14, padding: 14, marginBottom: 16, gap: 10 },
+  emergencyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  emergencyLabel: { fontSize: 12, color: 'rgba(255,255,255,0.4)', letterSpacing: 0.5 },
+  emergencyValue: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  emergencyPrompt: { fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 10 },
+  emergencyInput: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 14, color: '#fff', fontSize: 14, minHeight: 100, textAlignVertical: 'top', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', marginBottom: 16 },
+  emergencyActions: { gap: 10 },
+  emergencySendBtn: { backgroundColor: '#ef4444', borderRadius: 14, padding: 14, alignItems: 'center' },
+  emergencyBtnDisabled: { backgroundColor: 'rgba(239,68,68,0.35)' },
+  emergencyBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  emergencyDismissBtn: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 14, alignItems: 'center' },
+  emergencyDismissText: { color: 'rgba(255,255,255,0.5)', fontWeight: '600', fontSize: 15 },
+  emergencySentBox: { backgroundColor: 'rgba(16,185,129,0.1)', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(16,185,129,0.25)' },
+  emergencySentText: { color: '#10B981', fontSize: 13, fontWeight: '600', textAlign: 'center' },
 
   // Modal
   modalContainer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },

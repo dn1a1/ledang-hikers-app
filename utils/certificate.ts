@@ -93,5 +93,5 @@ export const requestCertificate = async (
     throw new Error("Invalid response from certificate service.")
   }
 
-  return data
+  return data as CertificateResponse
 }

@@ -9,7 +9,15 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xjhfhufgnepztakwkccz.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqaGZodWZnbmVwenRha3drY2N6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY1OTEwNzgsImV4cCI6MjA4MjE2NzA3OH0.UqVeqN-mkEJmSR26g8FW4lt78CR6FT0a22fqvm3tf9c",
+        "EXPO_PUBLIC_CERTIFICATE_API_URL": "https://ledang-hikers.vercel.app/api/certificate"
+      }
     },
     "production": {
       "autoIncrement": true

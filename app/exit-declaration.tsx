@@ -67,8 +67,8 @@ export default function ExitDeclarationScreen() {
 
         if (error || !declaration) {
           Alert.alert(
-            'Tiada Declaration',
-            'Sila lengkapkan Entry Declaration terlebih dahulu'
+            'No Declaration',
+            'Please complete the Entry Declaration first'
           );
           return;
         }
@@ -81,7 +81,7 @@ export default function ExitDeclarationScreen() {
           .eq('declaration_id', declaration.id);
 
         if (itemsError || !itemsData) {
-          Alert.alert('Ralat', 'Gagal ambil item declaration');
+          Alert.alert('Error', 'Failed to fetch declaration items');
           return;
         }
 
@@ -121,7 +121,7 @@ export default function ExitDeclarationScreen() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(normalizedEmail)) {
-      Alert.alert('Email Tidak Sah', 'Sila masukkan alamat email yang sah.');
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
 
@@ -131,7 +131,7 @@ export default function ExitDeclarationScreen() {
 
       setCertificateModalVisible(false);
       Alert.alert(
-        'Permintaan Berjaya',
+        'Request Successful',
         'Your digital certificate has been sent to your email.'
       );
     } catch (error) {
@@ -140,7 +140,7 @@ export default function ExitDeclarationScreen() {
           ? error.message
           : 'Certificate generation failed. Please try again.';
 
-      Alert.alert('Permintaan Gagal', message);
+      Alert.alert('Request Failed', message);
     } finally {
       setCertificateLoading(false);
     }
@@ -149,10 +149,10 @@ export default function ExitDeclarationScreen() {
   const handleSubmit = async () => {
     if (!declarationId) return;
 
-    Alert.alert('Sahkan Tamat Pendakian', 'Adakah semua barang telah disemak?', [
-      { text: 'Batal', style: 'cancel' },
+    Alert.alert('Confirm End of Hike', 'Have all items been checked?', [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Sahkan',
+        text: 'Confirm',
         style: 'destructive',
         onPress: async () => {
           try {
@@ -161,7 +161,7 @@ export default function ExitDeclarationScreen() {
             const hikerId = await AsyncStorage.getItem('hiker_id');
 
             if (!hikerId) {
-              Alert.alert('Ralat', 'Hiker tidak dijumpai');
+              Alert.alert('Error', 'Hiker not found');
               return;
             }
 
@@ -199,7 +199,7 @@ export default function ExitDeclarationScreen() {
 
             await AsyncStorage.multiRemove(['hiker_id', 'session_id']);
 
-            Alert.alert('Pendakian Tamat', `Penalty: RM ${calculatePenalty()}`, [
+            Alert.alert('Hike Completed', `Penalty: RM ${calculatePenalty()}`, [
               {
                 text: 'OK',
                 onPress: () => {
@@ -209,7 +209,7 @@ export default function ExitDeclarationScreen() {
             ]);
           } catch (err) {
             console.log('EXIT DECLARATION ERROR:', err);
-            Alert.alert('Ralat', 'Gagal simpan exit declaration');
+            Alert.alert('Error', 'Failed to save exit declaration');
           } finally {
             setSubmitting(false);
           }
@@ -223,7 +223,7 @@ export default function ExitDeclarationScreen() {
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
         <View style={styles.center}>
           <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>
-            Memuatkan declaration...
+            Loading declaration...
           </Text>
         </View>
       </SafeAreaView>
@@ -239,8 +239,8 @@ export default function ExitDeclarationScreen() {
               Exit Declaration
             </Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              Semak semula item yang dibawa keluar untuk kiraan penalti yang
-              lebih jelas dan mudah dibaca.
+              Review items brought out for a clearer and easier penalty
+              calculation.
             </Text>
           </View>
 
@@ -256,7 +256,7 @@ export default function ExitDeclarationScreen() {
                 {item.item_type}
               </Text>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                Masuk: {item.entry_quantity}
+                Entry: {item.entry_quantity}
               </Text>
 
               <TextInput
@@ -293,7 +293,7 @@ export default function ExitDeclarationScreen() {
             ]}
           >
             <Text style={[styles.summaryLabel, { color: colors.destructive }]}>
-              Anggaran penalti
+              Estimated Penalty
             </Text>
             <Text style={[styles.summaryText, { color: colors.destructive }]}>
               RM {calculatePenalty()}
@@ -329,7 +329,7 @@ export default function ExitDeclarationScreen() {
             onPress={handleSubmit}
           >
             <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>
-              {submitting ? 'Menyimpan...' : 'Sahkan Tamat Pendakian'}
+              {submitting ? 'Saving...' : 'Confirm End of Hike'}
             </Text>
           </Pressable>
         </View>

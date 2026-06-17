@@ -20,13 +20,13 @@ const API_BASE = "https://ledang-hikers.vercel.app";
 type Step = "start" | "scan" | "form";
 
 const MEDICAL_OPTIONS = [
-  { label: "Tiada", value: "Tiada" },
-  { label: "Asma", value: "Asma" },
+  { label: "None", value: "None" },
+  { label: "Asthma", value: "Asthma" },
   { label: "Diabetes", value: "Diabetes" },
-  { label: "Darah Tinggi", value: "Darah Tinggi" },
-  { label: "Penyakit Jantung", value: "Penyakit Jantung" },
-  { label: "Alahan", value: "Alahan" },
-  { label: "Lain-lain", value: "Lain-lain" },
+  { label: "High Blood Pressure", value: "High Blood Pressure" },
+  { label: "Heart Disease", value: "Heart Disease" },
+  { label: "Allergies", value: "Allergies" },
+  { label: "Other", value: "Other" },
 ];
 
 export default function DaftarScreen() {
@@ -50,7 +50,7 @@ export default function DaftarScreen() {
   const [address, setAddress] = useState("");
 
   // Medical
-  const [medicalCondition, setMedicalCondition] = useState("Tiada");
+  const [medicalCondition, setMedicalCondition] = useState("None");
   const [medicalConditionOther, setMedicalConditionOther] = useState("");
 
   // Emergency / Waris
@@ -84,14 +84,14 @@ export default function DaftarScreen() {
       console.log("📦 PARSED QR:", parsed);
 
       if (parsed.type !== "LEDANG_CHECKIN") {
-        Alert.alert("QR Salah", "Sila scan QR Check-in sahaja.");
+        Alert.alert("Wrong QR", "Please scan the Check-in QR only.");
         scannedRef.current = false;
         setScanned(false);
         return;
       }
 
       if (!parsed.session_id)
-        throw new Error("QR tidak mengandungi session_id");
+        throw new Error("QR does not contain session_id");
 
       console.log("🌍 Resolving QR session...");
       const res = await fetch(`${API_BASE}/api/location/qr/resolve`, {
@@ -104,7 +104,7 @@ export default function DaftarScreen() {
       console.log("🌐 RAW SERVER RESPONSE:", text);
       const result = JSON.parse(text);
 
-      if (!res.ok) throw new Error(result?.message || "QR tidak aktif");
+      if (!res.ok) throw new Error(result?.message || "QR not active");
 
       console.log("✅ QR RESOLVED:", result.data);
       setSessionId(result.data.id);
@@ -114,8 +114,8 @@ export default function DaftarScreen() {
       scannedRef.current = false;
       setScanned(false);
       Alert.alert(
-        "QR Tidak Sah",
-        err?.message || "Sila scan QR pendakian yang sah.",
+        "Invalid QR",
+        err?.message || "Please scan a valid hiking QR.",
       );
     }
   };
@@ -134,9 +134,9 @@ export default function DaftarScreen() {
     const trimmedEmergencyPhone = emergencyPhone.trim();
     const trimmedEmergencyRelationship = emergencyRelationship.trim();
     const finalMedical =
-      medicalCondition === "Lain-lain" ? "Lain-lain" : medicalCondition;
+      medicalCondition === "Other" ? "Other" : medicalCondition;
     const finalMedicalOther =
-      medicalCondition === "Lain-lain" ? medicalConditionOther.trim() : "";
+      medicalCondition === "Other" ? medicalConditionOther.trim() : "";
 
     if (
       !trimmedName ||
@@ -149,20 +149,20 @@ export default function DaftarScreen() {
       !trimmedEmergencyPhone ||
       !trimmedEmergencyRelationship ||
       !sessionId ||
-      (medicalCondition === "Lain-lain" && !medicalConditionOther.trim())
+      (medicalCondition === "Other" && !medicalConditionOther.trim())
     ) {
       console.log("⛔ FORM INCOMPLETE");
       Alert.alert(
-        "Maklumat Tidak Lengkap",
-        "Sila isi semua maklumat yang diperlukan.",
+        "Incomplete Information",
+        "Please fill in all required fields.",
       );
       return;
     }
 
     if (!emailRegex.test(trimmedEmail)) {
       Alert.alert(
-        "Email Tidak Sah",
-        "Sila masukkan alamat email yang betul.",
+        "Invalid Email",
+        "Please enter a valid email address.",
       );
       return;
     }
@@ -202,7 +202,7 @@ export default function DaftarScreen() {
 
       if (!res.ok || !hiker?.id) {
         console.log("❌ REGISTER FAILED - invalid response shape");
-        Alert.alert("Ralat", result?.message || "Pendaftaran gagal.");
+        Alert.alert("Error", result?.message || "Registration failed.");
         return;
       }
 
@@ -217,11 +217,11 @@ export default function DaftarScreen() {
       console.log("💾 AsyncStorage saved successfully");
 
       Alert.alert(
-        "Pendaftaran Berjaya",
-        "Sila lengkapkan deklarasi sebelum memulakan pendakian.",
+        "Registration Successful",
+        "Please complete the declaration before starting the hike.",
         [
           {
-            text: "Teruskan",
+            text: "Continue",
             onPress: () => {
               console.log("🚀 USER CONFIRMED, NAVIGATING");
               router.replace("/declaration-entry");
@@ -232,7 +232,7 @@ export default function DaftarScreen() {
       );
     } catch (err) {
       console.log("❌ DAFTAR ERROR:", err);
-      Alert.alert("Ralat", "Masalah rangkaian.");
+      Alert.alert("Error", "Network error.");
     } finally {
       setLoading(false);
       console.log("📨 SUBMIT FINISHED");
@@ -253,7 +253,7 @@ export default function DaftarScreen() {
             <Text style={styles.startEmoji}>🏔️</Text>
             <Text style={styles.startTitle}>Ledang Hikers</Text>
             <Text style={styles.startSubtitle}>
-              Daftar untuk memulakan pendakian anda dengan selamat.
+              Register to start your hike safely.
             </Text>
             <Pressable
               style={({ pressed }) => [
@@ -268,7 +268,7 @@ export default function DaftarScreen() {
                 setStep("scan");
               }}
             >
-              <Text style={styles.primaryBtnText}>Mula Pendakian →</Text>
+              <Text style={styles.primaryBtnText}>Start Hike →</Text>
             </Pressable>
           </View>
         </View>
@@ -281,9 +281,9 @@ export default function DaftarScreen() {
             <View style={[styles.startContainer, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom + 24, 24) }]}>
               <View style={styles.startCard}>
                 <Text style={styles.startEmoji}>📷</Text>
-                <Text style={styles.startTitle}>Kebenaran Kamera</Text>
+                <Text style={styles.startTitle}>Camera Permission</Text>
                 <Text style={styles.startSubtitle}>
-                  Kami memerlukan akses kamera untuk scan QR Check-in.
+                  We need camera access to scan the Check-in QR.
                 </Text>
                 <Pressable
                   style={({ pressed }) => [
@@ -295,7 +295,7 @@ export default function DaftarScreen() {
                     requestPermission();
                   }}
                 >
-                  <Text style={styles.primaryBtnText}>Benarkan Kamera</Text>
+                  <Text style={styles.primaryBtnText}>Allow Camera</Text>
                 </Pressable>
               </View>
             </View>
@@ -308,7 +308,7 @@ export default function DaftarScreen() {
               />
               <View style={[styles.scanOverlay, { bottom: Math.max(insets.bottom + 24, 40) }]}>
                 <Text style={styles.scanHint}>
-                  Arahkan kamera ke QR Check-in
+                  Point camera at Check-in QR
                 </Text>
               </View>
             </View>
@@ -328,9 +328,9 @@ export default function DaftarScreen() {
           {/* Header */}
           <View style={styles.formHeader}>
             <Text style={styles.formHeaderEmoji}>📋</Text>
-            <Text style={styles.formHeaderTitle}>Borang Pendaftaran</Text>
+            <Text style={styles.formHeaderTitle}>Registration Form</Text>
             <Text style={styles.formHeaderSub}>
-              Isi semua maklumat dengan tepat sebelum mendaki.
+              Fill in all details accurately before hiking.
             </Text>
           </View>
 
@@ -338,22 +338,22 @@ export default function DaftarScreen() {
           <View style={styles.section}>
             <View style={styles.sectionLabelRow}>
               <Text style={styles.sectionIcon}>👤</Text>
-              <Text style={styles.sectionTitle}>Maklumat Peribadi</Text>
+              <Text style={styles.sectionTitle}>Personal Information</Text>
             </View>
 
-            <Text style={styles.fieldLabel}>Nama Penuh *</Text>
+            <Text style={styles.fieldLabel}>Full Name *</Text>
             <TextInput
               style={styles.input}
-              placeholder="cth. Ahmad bin Ali"
+              placeholder="e.g. Ahmad bin Ali"
               placeholderTextColor="#AABCA0"
               value={name}
               onChangeText={setName}
             />
 
-            <Text style={styles.fieldLabel}>No. Kad Pengenalan / Permit *</Text>
+            <Text style={styles.fieldLabel}>ID Card No. / Permit *</Text>
             <TextInput
               style={styles.input}
-              placeholder="cth. 900101-14-5678"
+              placeholder="e.g. 900101-14-5678"
               placeholderTextColor="#AABCA0"
               value={ic}
               onChangeText={setIC}
@@ -362,10 +362,10 @@ export default function DaftarScreen() {
 
             <View style={styles.row}>
               <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.fieldLabel}>No. Telefon *</Text>
+                <Text style={styles.fieldLabel}>Phone No. *</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="cth. 0123456789"
+                  placeholder="e.g. 0123456789"
                   placeholderTextColor="#AABCA0"
                   value={phone}
                   onChangeText={setPhone}
@@ -373,10 +373,10 @@ export default function DaftarScreen() {
                 />
               </View>
               <View style={{ width: 90 }}>
-                <Text style={styles.fieldLabel}>Umur *</Text>
+                <Text style={styles.fieldLabel}>Age *</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="cth. 25"
+                  placeholder="e.g. 25"
                   placeholderTextColor="#AABCA0"
                   value={age}
                   onChangeText={setAge}
@@ -399,10 +399,10 @@ export default function DaftarScreen() {
               textContentType="emailAddress"
             />
 
-            <Text style={styles.fieldLabel}>Alamat *</Text>
+            <Text style={styles.fieldLabel}>Address *</Text>
             <TextInput
               style={[styles.input, styles.inputMultiline]}
-              placeholder="cth. No. 12, Jalan Bukit, 83000 Batu Pahat, Johor"
+              placeholder="e.g. 12, Hill Street, 83000 Batu Pahat, Johor"
               placeholderTextColor="#AABCA0"
               value={address}
               onChangeText={setAddress}
@@ -416,10 +416,10 @@ export default function DaftarScreen() {
           <View style={styles.section}>
             <View style={styles.sectionLabelRow}>
               <Text style={styles.sectionIcon}>🏥</Text>
-              <Text style={styles.sectionTitle}>Keadaan Kesihatan</Text>
+              <Text style={styles.sectionTitle}>Medical Condition</Text>
             </View>
             <Text style={styles.fieldLabel}>
-              Adakah anda mempunyai sebarang kondisi perubatan? *
+              Do you have any medical conditions? *
             </Text>
 
             <View style={styles.radioGroup}>
@@ -457,12 +457,12 @@ export default function DaftarScreen() {
               ))}
             </View>
 
-            {medicalCondition === "Lain-lain" && (
+            {medicalCondition === "Other" && (
               <>
-                <Text style={styles.fieldLabel}>Nyatakan kondisi lain *</Text>
+                <Text style={styles.fieldLabel}>Specify other condition *</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="cth. Sickle cell, Epilepsi..."
+                  placeholder="e.g. Sickle cell, Epilepsy..."
                   placeholderTextColor="#AABCA0"
                   value={medicalConditionOther}
                   onChangeText={setMedicalConditionOther}
@@ -476,37 +476,36 @@ export default function DaftarScreen() {
             <View style={styles.sectionLabelRow}>
               <Text style={styles.sectionIcon}>🤝</Text>
               <Text style={styles.sectionTitle}>
-                Maklumat Waris / Kecemasan
+                Next of Kin / Emergency Contact
               </Text>
             </View>
             <Text style={styles.sectionNote}>
-              Maklumat ini akan dihubungi sekiranya berlaku kecemasan semasa
-              pendakian.
+              This contact will be reached in case of emergency during the hike.
             </Text>
 
-            <Text style={styles.fieldLabel}>Nama Waris *</Text>
+            <Text style={styles.fieldLabel}>Next of Kin Name *</Text>
             <TextInput
               style={styles.input}
-              placeholder="cth. Siti binti Abu"
+              placeholder="e.g. Siti binti Abu"
               placeholderTextColor="#AABCA0"
               value={emergencyName}
               onChangeText={setEmergencyName}
             />
 
-            <Text style={styles.fieldLabel}>No. Telefon Waris *</Text>
+            <Text style={styles.fieldLabel}>Next of Kin Phone No. *</Text>
             <TextInput
               style={styles.input}
-              placeholder="cth. 0129876543"
+              placeholder="e.g. 0129876543"
               placeholderTextColor="#AABCA0"
               value={emergencyPhone}
               onChangeText={setEmergencyPhone}
               keyboardType="phone-pad"
             />
 
-            <Text style={styles.fieldLabel}>Hubungan dengan Waris *</Text>
+            <Text style={styles.fieldLabel}>Relationship with Next of Kin *</Text>
             <TextInput
               style={styles.input}
-              placeholder="cth. Ibu, Bapa, Isteri, Suami, Abang..."
+              placeholder="e.g. Mother, Father, Wife, Husband, Brother..."
               placeholderTextColor="#AABCA0"
               value={emergencyRelationship}
               onChangeText={setEmergencyRelationship}
@@ -524,13 +523,13 @@ export default function DaftarScreen() {
             disabled={loading}
           >
             <Text style={styles.submitBtnText}>
-              {loading ? "Menyimpan..." : "Teruskan ke Deklarasi →"}
+              {loading ? "Saving..." : "Continue to Declaration →"}
             </Text>
           </Pressable>
 
           <Text style={styles.disclaimer}>
-            Semua maklumat yang diberikan adalah sulit dan hanya digunakan untuk
-            tujuan keselamatan pendakian.
+            All provided information is confidential and used only for hiking
+            safety purposes.
           </Text>
         </ScrollView>
       )}
